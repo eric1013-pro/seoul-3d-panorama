@@ -45,7 +45,12 @@ class Component extends DCLogic{
     this.onKey=e=>{if(e.key==='Escape'&&this.state.touring)this.stopTour();};window.addEventListener('keydown',this.onKey);
     /* the page is drawn first in the fonts it has; the web fonts replace them when they arrive */
     if(!document.getElementById('seoul-fonts')){const l=document.createElement('link');l.id='seoul-fonts';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Hahmlet:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap';document.head.append(l);}
-    this.boot();}
+    this.studio();}
+  /* the studio intro comes first: index.html plays its own before this page is built, the canvas file plays it here */
+  async studio(){if(window.studioIntro)await window.studioIntro;
+    else{const play=window.THRE3RIC&&window.THRE3RIC.playBarsSplash;let seen=false;try{seen=!!sessionStorage.getItem('seoul_intro');sessionStorage.setItem('seoul_intro','1');}catch(e){}
+      if(play&&!seen)try{await play();}catch(e){console.warn(e);}}
+    if(!this.gone)this.boot();}
   componentWillUnmount(){this.gone=true;this.mq&&this.mq.removeEventListener&&this.mq.removeEventListener('change',this.onMq);window.removeEventListener('keydown',this.onKey);this.drop();}
   componentDidUpdate(prev){if(!this.S)return;if(prev.startHour!==this.props.startHour&&this.props.startHour!=null){this.own=true;this.S.setTime(+this.props.startHour);}if(prev.startSeason!==this.props.startSeason){const i=SEASONS.indexOf(this.props.startSeason);if(i>=0)this.pickSeason(i);}if(prev.startWeather!==this.props.startWeather){const i=WEATHER.indexOf(this.props.startWeather);if(i>=0)this.pickWeather(i);}if(prev.autoOrbit!==this.props.autoOrbit)this.S.setOrbit(this.props.autoOrbit!==false&&!this.mq.matches?1:0);}
   drop(){this.run=(this.run||0)+1;this.sk&&this.sk.stop();this.sk=null;this.S&&this.S.destroy();this.S=null;this.cv&&this.cv.remove();this.cv=null;}

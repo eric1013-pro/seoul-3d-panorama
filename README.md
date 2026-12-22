@@ -52,6 +52,7 @@ node build.js
 
 | 파일 | 내용 |
 | --- | --- |
+| `src/00-intro-page.js`, `src/00-intro-canvas.js` | 스튜디오 인트로 (웹판, 캔버스판) |
 | `src/01-geo.js` | 지형, 산, 한강 |
 | `src/02-city.js` | 도로와 일반 건물 배치 |
 | `src/02b-street.js` | 차선, 횡단보도, 신호등, 사람의 자리 |
