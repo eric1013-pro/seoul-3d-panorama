@@ -2,13 +2,15 @@
 
 브라우저에서 바로 둘러보는 서울 3D 모형입니다. 외부 3D 라이브러리나 모델 파일 없이, 산과 한강, 건물, 랜드마크를 모두 코드로 만들어 WebGL 2로 그립니다.
 
+**[웹에서 바로 보기](https://eric1013-pro.github.io/seoul-3d-panorama/)**
+
 ![해질녘 잠실에서 바라본 서울](docs/evening.jpg)
 
 ![봄 한낮의 경복궁](docs/gyeongbokgung.jpg)
 
 ## 실행
 
-`index.html`을 내려받아 브라우저로 열면 됩니다. 설치할 것은 없습니다.
+[웹 주소](https://eric1013-pro.github.io/seoul-3d-panorama/)로 바로 보거나, `index.html`을 내려받아 브라우저로 열면 됩니다. 설치할 것은 없습니다.
 
 - WebGL 2를 지원하는 최신 브라우저가 필요합니다.
 - 글꼴은 Google Fonts에서 불러옵니다. 인터넷이 없으면 기본 글꼴로 보입니다.
