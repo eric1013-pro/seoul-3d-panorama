@@ -48,18 +48,18 @@ class Component extends DCLogic{
     this.boot();}
   componentWillUnmount(){this.gone=true;this.mq&&this.mq.removeEventListener&&this.mq.removeEventListener('change',this.onMq);window.removeEventListener('keydown',this.onKey);this.drop();}
   componentDidUpdate(prev){if(!this.S)return;if(prev.startHour!==this.props.startHour&&this.props.startHour!=null){this.own=true;this.S.setTime(+this.props.startHour);}if(prev.startSeason!==this.props.startSeason){const i=SEASONS.indexOf(this.props.startSeason);if(i>=0)this.pickSeason(i);}if(prev.startWeather!==this.props.startWeather){const i=WEATHER.indexOf(this.props.startWeather);if(i>=0)this.pickWeather(i);}if(prev.autoOrbit!==this.props.autoOrbit)this.S.setOrbit(this.props.autoOrbit!==false&&!this.mq.matches?1:0);}
-  drop(){clearTimeout(this.slowT);this.run=(this.run||0)+1;this.sk&&this.sk.stop();this.sk=null;this.S&&this.S.destroy();this.S=null;this.cv&&this.cv.remove();this.cv=null;}
+  drop(){this.run=(this.run||0)+1;this.sk&&this.sk.stop();this.sk=null;this.S&&this.S.destroy();this.S=null;this.cv&&this.cv.remove();this.cv=null;}
   async boot(){const h=+(this.props.startHour??18.8);this.own=Math.abs(h-18.8)>.01;this.drop();const run=this.run;this.setState({loading:true,shown:false,failed:'',slow:false,touring:false,loadText:'지도를 펴는 중',load:.01});this.showTime(h,true);
     /* a new canvas every time, so that a lost graphics connection can be retried without reloading the page */
     const cv=this.cv=document.createElement('canvas');cv.tabIndex=0;cv.setAttribute('role','img');cv.setAttribute('aria-label','서울의 3D 모형. 끌어서 돌리고, 휠로 확대하고, 화살표 키로도 움직입니다.');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab';this.stage.append(cv);
     const narrow=Math.min(window.innerWidth,window.innerHeight)<560,still=this.mq.matches,v=viewOf(PLACES[0]);if(window.innerWidth<window.innerHeight)v.d*=1.12;
-    const sk=this.sk=new Sketch(this.box,v,still),t0=performance.now();this.slowT=setTimeout(()=>{if(run===this.run&&this.state.loading)this.setState({slow:true});},20000);
+    const sk=this.sk=new Sketch(this.box,v,still),t0=performance.now();/* only time the visitor could see counts: a covered window stops drawing and must not come back to a warning */{let seen=0,l=t0;const f=n=>{if(run!==this.run||!this.state.loading)return;seen+=Math.min(4000,Math.max(0,n-l));l=n;if(seen>20000)this.setState({slow:true});else requestAnimationFrame(f);};requestAnimationFrame(f);}
     const fail=e=>{if(run!==this.run||this.gone)return;console.error(e);this.drop();this.setState({loading:false,touring:false,failed:FAIL[e&&e.why]?e.why:'other'});};
     try{const S=await createSeoul(cv,{time:h,season:this.state.season,weather:this.state.weather,quality:this.state.quality,view:v,small:narrow,still,sketch:sk,
         progress:(t,p)=>{if(run!==this.run)return;const n=performance.now();if(p<1&&t===this.state.loadText&&n-(this.pt||0)<90)return;this.pt=n;this.setState(p>=1?{load:1}:{loadText:t,load:p});},
         onFrame:(a,dt)=>{if(run===this.run)this.frame(a,dt);},onInput:()=>{if(this.state.touring)this.stopTour();cv.style.cursor='grabbing';clearTimeout(this.ct);this.ct=setTimeout(()=>{cv.style.cursor='grab';},300);},onLost:()=>fail({why:'lost'})});
       if(run!==this.run||this.gone){S&&S.destroy();return;}if(!S)return;this.S=S;this.pos=null;if(this.props.autoOrbit===false)S.setOrbit(0);
-      await sk.settle();if(run!==this.run)return;clearTimeout(this.slowT);this.took=Math.round(performance.now()-t0);this.setState({loading:false});setTimeout(()=>{if(run===this.run)this.setState({shown:true});},still?0:700);
+      await sk.settle();if(run!==this.run)return;this.took=Math.round(performance.now()-t0);this.setState({loading:false});setTimeout(()=>{if(run===this.run)this.setState({shown:true});},still?0:700);
       await sk.reveal();if(run!==this.run)return;this.sk=null;/* the fine detail follows once the city is on screen */S.more();}
     catch(e){fail(e);}}
   retry=()=>this.boot();
