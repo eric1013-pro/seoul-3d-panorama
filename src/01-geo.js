@@ -113,31 +113,34 @@ const riverSamples=(P,step)=>{const o=[];const q=P.map(p=>{const a=LL(p[0],p[1])
 /* landmark footprints: half width, half depth, turn */
 const KEEP=[[126.9769,37.5789,2.75,5.15],[126.9748,37.5868,1.45,1.3],[126.9753,37.56,1.02,.88],[127.0098,37.5711,1.0,1.02],[126.9779,37.5665,1.1,1.0],[126.9835,37.5703,.66,.5],[126.9873,37.5633,.55,.76,.2],[127.0095,37.5665,3.0,1.8,-.12],[126.9712,37.5552,.96,1.5,.1],[126.994,37.5745,1.2,1.2],[126.9769,37.5710,.31,1.5],
   [126.9142,37.5318,2.3,2.4,1.05],[126.9402,37.5198,1.2,1.05,-.52],[126.9268,37.5262,2.0,1.6,-.52],[126.9215,37.5228,.75,.6,-.52],[126.9288,37.5283,1.0,.55,-.52],[127.1022,37.51245,2.2,1.75,.12],[127.0592,37.5118,2.7,1.95,.42],[126.9685,37.5287,1.05,1.05,-.5],[126.9803,37.5238,1.9,1.6,.05],[127.0755,37.5140,3.65,2.35,.17],[126.897,37.568,3.3,2.8],[127.0262,37.4972,1.1,1,.42],[127.0262,37.4992,.55,.5,.42],[127.1165,37.5168,1.3,.8,.9]];
-function buildGeo(){
+/* long jobs are generators: they hand back control (and how far they got) so the page never freezes while the city is built */
+const drain=g=>{let r;do r=g.next();while(!r.done);return r.value;};
+const buildGeo=()=>drain(geoGen());
+function* geoGen(){
   const G={};
   G.han=riverSamples(HAN,2.4);G.streams=STREAMS.map(s=>riverSamples(s,2.2));
   const sdf=G.sdf=new Field(99);
-  const splat=(S,R)=>{for(let i=0;i<S.length-1;i++){const a=S[i],b=S[i+1],r=Math.max(a[2],b[2])+R,dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz;
+  const splat=function*(S,R){for(let i=0;i<S.length-1;i++){if(!(i&7))yield .02;const a=S[i],b=S[i+1],r=Math.max(a[2],b[2])+R,dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz;
     const i0=Math.max(0,Math.floor((Math.min(a[0],b[0])-r-WX0)/GS)),i1=Math.min(GN-1,Math.ceil((Math.max(a[0],b[0])+r-WX0)/GS)),j0=Math.max(0,Math.floor((Math.min(a[1],b[1])-r-WZ0)/GS)),j1=Math.min(GM-1,Math.ceil((Math.max(a[1],b[1])+r-WZ0)/GS));
     for(let j=j0;j<=j1;j++)for(let k=i0;k<=i1;k++){const x=WX0+k*GS-a[0],z=WZ0+j*GS-a[1],t=clamp((x*dx+z*dz)/L,0,1),d=Math.hypot(x-dx*t,z-dz*t)-lerp(a[2],b[2],t),m=j*GN+k;if(d<sdf.a[m])sdf.a[m]=d;}}};
-  splat(G.han,16);G.streams.forEach(s=>splat(s,12));
+  yield*splat(G.han,16);for(const s of G.streams)yield*splat(s,12);
   const ell=(L,sign)=>L.forEach(e=>{const c=LL(e[0],e[1]),a=e[4]||0,ca=Math.cos(a),sa=Math.sin(a),R=e[2]+8;
     for(let j=Math.max(0,((c[1]-R-WZ0)/GS)|0);j<=Math.min(GM-1,(c[1]+R-WZ0)/GS);j++)for(let k=Math.max(0,((c[0]-R-WX0)/GS)|0);k<=Math.min(GN-1,(c[0]+R-WX0)/GS);k++){
       const x=WX0+k*GS-c[0],z=WZ0+j*GS-c[1],u=(x*ca+z*sa)/e[2],v=(-x*sa+z*ca)/e[3],q=Math.hypot(u,v),d=(q-1)*Math.min(e[2],e[3])*(1+.35*Math.min(1,Math.max(0,q-1))),m=j*GN+k;
       sdf.a[m]=sign>0?Math.min(sdf.a[m],d):Math.max(sdf.a[m],-d);}});
-  ell(ISLES,-1);ell(LAKES,1);
+  ell(ISLES,-1);ell(LAKES,1);yield .06;
   /* mountains */
   const mt=G.mt=new Field(0),VE=.0162;
   const R=RIDGES.map(r=>({w:r[0],p:r.slice(1).map(q=>{const a=LL(q[0],q[1]);return[a[0],a[1],q[2]*VE];})}));
-  for(let j=0;j<GM;j++)for(let i=0;i<GN;i++){const X=WX0+i*GS,Z=WZ0+j*GS,m=j*GN+i;
+  for(let j=0;j<GM;j++)for(let i=0;i<GN;i++){if(!i&&!(j&3))yield .06+.54*j/GM;const X=WX0+i*GS,Z=WZ0+j*GS,m=j*GN+i;
     const x=X+3.4*(fbm(X*.09+5,Z*.09,3)-.5)*2,z=Z+3.4*(fbm(X*.09+40,Z*.09+9,3)-.5)*2;let s=0;
     for(const r of R){let v=0;const P=r.p,w=r.w;for(let k=0;k<Math.max(1,P.length-1);k++){const a=P[k],b=P[k+1]||a,dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/L,0,1);
         const d=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)/w;if(d<3){const h=lerp(a[2],b[2],t)*Math.exp(-Math.pow(d,1.55)*1.25);if(h>v)v=h;}}
       if(v>.02)s+=v*v*v;}
-    let h=Math.cbrt(s);if(h>.05){const g=ridged(X*.115+2,Z*.115+7,4),q=sst(.4,3.5,h);h*=lerp(1,.66+.62*g,q);h*=sst(1.2,6.5,sdf.a[m]);}
+    let h=Math.cbrt(s);if(h>.05){const g=ridged(X*.115+2,Z*.115+7,4),q=sst(.4,3.5,h);h*=lerp(1,.66+.62*g,q);h*=sst(1.2,6.5,sdf.a[m])*(1-sst(136,164,Math.hypot(X-3,(Z+14)/1.04)));}
     mt.a[m]=h;}
   /* droplet erosion: carves valleys into the ranges */
-  {const a=mt.a,rn=mkRng(77),N=52000;for(let d=0;d<N;d++){let px=2+rn()*(GN-5),pz=2+rn()*(GM-5);if(a[(pz|0)*GN+(px|0)]<1)continue;let dx=0,dz=0,sp=1,w=1,sed=0;
+  {const a=mt.a,rn=mkRng(77),N=52000;for(let d=0;d<N;d++){if(d%500===0)yield .60+.28*d/N;let px=2+rn()*(GN-5),pz=2+rn()*(GM-5);if(a[(pz|0)*GN+(px|0)]<1)continue;let dx=0,dz=0,sp=1,w=1,sed=0;
     for(let s=0;s<34;s++){const i=px|0,j=pz|0,u=px-i,v=pz-j,k=j*GN+i,h00=a[k],h10=a[k+1],h01=a[k+GN],h11=a[k+GN+1];
       const gx=(h10-h00)*(1-v)+(h11-h01)*v,gz=(h01-h00)*(1-u)+(h11-h10)*u,h=h00*(1-u)*(1-v)+h10*u*(1-v)+h01*(1-u)*v+h11*u*v;
       dx=dx*.08-gx*.92;dz=dz*.08-gz*.92;const l=Math.hypot(dx,dz);if(l<1e-5)break;dx/=l;dz/=l;const nx=px+dx,nz=pz+dz;if(nx<2||nz<2||nx>GN-3||nz>GM-3)break;
@@ -151,14 +154,22 @@ function buildGeo(){
   const pad=(lo,la,r,hh)=>{const c=LL(lo,la);let H=hh==null?mt.at(c[0],c[1]):hh;const n=Math.ceil((r*2)/GS)+1,ci=Math.round((c[0]-WX0)/GS),cj=Math.round((c[1]-WZ0)/GS);
     for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){if(i<0||j<0||i>=GN||j>=GM)continue;const d=Math.hypot(WX0+i*GS-c[0],WZ0+j*GS-c[1]);const t=1-sst(r,r*2.1,d);const k=j*GN+i;mt.a[k]=lerp(mt.a[k],H,t);}};
   pad(126.9882,37.5512,1.1,4.35);pad(126.977,37.5797,5.2,.02);pad(126.9748,37.5868,1.6,.35);pad(126.885,37.5695,2.6,1.35);pad(126.8765,37.5738,2.4,1.3);pad(126.897,37.568,3.4,.02);pad(126.993,37.5805,3.6,.1);
+  /* bare granite: domes with steep sides. the famous peaks stand where they really are, smaller slabs crowd the crests around them */
+  const DM=[[126.9778,37.6588,2.2,2.9,.5,2.3],[126.9826,37.6630,1.9,2.4,-.2,3.1],[126.9808,37.6556,2.1,1.5,.9,2.0],[126.9742,37.6540,1.5,2.0,.1,1.8],[126.9718,37.6612,1.6,1.3,.4,1.5],[126.9905,37.6675,1.4,1.8,.3,1.4],[126.9640,37.6470,1.6,1.3,-.4,1.3],[126.9690,37.6320,1.4,1.7,.3,1.5],[126.9560,37.6330,1.3,1.6,.2,1.2],[127.0155,37.6985,1.6,2.1,.2,2.4],[127.0128,37.6950,1.3,1.7,.5,1.9],[127.0190,37.7010,1.2,1.5,-.3,1.7],[126.9640,37.4455,1.4,1.8,.3,1.3],[126.9580,37.5850,1.0,1.5,.2,.55],[127.0955,37.6635,1.7,2.2,.1,1.4],[127.0850,37.6880,1.5,1.9,.4,1.3]].map(d=>{const c=LL(d[0],d[1]);return[c[0],c[1],d[2],d[3],Math.cos(d[4]),Math.sin(d[4]),d[5]];});
+  let rkS=0;const dome=(dx,dz,a,b,c,s,w)=>{const u=(dx*c+dz*s)/a,v=(-dx*s+dz*c)/b,r=Math.sqrt(u*u+v*v)+w;return r>=1?0:Math.pow(1-Math.pow(Math.max(r,0),2.3),.62);};
+  const crag=(x,z,M)=>{rkS=0;if(M<3.4)return 0;const w=(vnoise(x*.95+7,z*.95+3)-.5)*.42+(vnoise(x*2.6,z*2.6+9)-.5)*.14;let h=0;for(const d of DM){const dx=x-d[0],dz=z-d[1];if(dx*dx+dz*dz>12)continue;const s=dome(dx,dz,d[2],d[3],d[4],d[5],w);if(s*d[6]>h)h=s*d[6];if(s>rkS)rkS=s;}
+    const q=sst(5,9.5,M);if(q>0){const ci=Math.floor(x/2.7),cj=Math.floor(z/2.7);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const a=ci+i,b=cj+j,e=h2(a*3+11,b*3+5);if(e>q*.80)continue;const f=h2(a+71,b-33),g=h2(a-17,b+91),t=f*6.283,s=dome(x-(a+.2+.6*f)*2.7,z-(b+.2+.6*g)*2.7,.85+.75*g,1.1+1.0*f,Math.cos(t),Math.sin(t),w),H=(.45+1.25*g*f*1.6)*(.45+.55*q);if(s*H>h)h=s*H;if(s>rkS)rkS=s;}}
+    /* joints split the slabs from top to bottom */if(rkS>0){const k=1-Math.abs(2*vnoise(x*1.25+z*.5+31,z*1.1-x*.4)-1);h-=.30*sst(.88,.985,k)*Math.min(1,rkS*1.6);}
+    return h*sst(3.4,5,M)+(M>4.6?(ridged(x*.34+3,z*.34+11,3)-.45)*.62*sst(4.6,10,M):0);};
+  G.rock=(x,z)=>{crag(x,z,mt.at(x,z));return rkS;};
   /* landmark sites sit on level ground at the height of their centre */
-  const raw=(x,z)=>{const s=sdf.at(x,z);if(s<=0)return Math.max(-.6,s*.55);return Math.min(.13,s*.4)+.2*sst(1.5,2.7,s)+mt.at(x,z)+.35*sst(6,14,s)*vnoise(x*.09,z*.09);};
+  const raw=(x,z)=>{const s=sdf.at(x,z);if(s<=0)return Math.max(-.6,s*.55);const M=mt.at(x,z);/* crags on the high ridges */return Math.min(.13,s*.4)+.2*sst(1.5,2.7,s)+M+crag(x,z,M)+.35*sst(6,14,s)*vnoise(x*.09,z*.09);};
   const sw=new Field(0),st=new Field(0);
   for(const q of [[126.977,37.5797,6.6],[127.0095,37.5665,4.2],[126.9753,37.56,1.8],[126.9778,37.5664,1.8],[126.9709,37.555,2.4],[127.0592,37.5118,3.8],[126.897,37.568,4.9],[126.9142,37.5318,3.8],[126.9268,37.5262,3.2],[126.9402,37.5198,1.8],[127.0755,37.5140,5.2],[127.1022,37.51245,2.6],[126.9803,37.5238,2.2],[127.0095,37.5711,1.4],[127.0262,37.498,2.2],[126.994,37.5745,1.6]]){const c=LL(q[0],q[1]),v=Math.max(.30,raw(c[0],c[1])),R=q[2]*1.7;
     for(let j=Math.max(0,((c[1]-R-WZ0)/GS)|0);j<=Math.min(GM-1,(c[1]+R-WZ0)/GS+1);j++)for(let i=Math.max(0,((c[0]-R-WX0)/GS)|0);i<=Math.min(GN-1,(c[0]+R-WX0)/GS+1);i++){const d=Math.hypot(WX0+i*GS-c[0],WZ0+j*GS-c[1]),k=j*GN+i,w=1-sst(q[2],R,d);if(w>sw.a[k]||!st.a[k]){sw.a[k]=Math.max(sw.a[k],w);st.a[k]=v;}}}
   for(let k=0;k<st.a.length;k++)if(!sw.a[k]&&!st.a[k])st.a[k]=0;
   G.h=(x,z)=>{const h=raw(x,z);if(h<=0)return h;const w=sw.at(x,z);if(w<=0)return h;const i=Math.round((x-WX0)/GS),j=Math.round((z-WZ0)/GS);return lerp(h,st.a[clamp(j,0,GM-1)*GN+clamp(i,0,GN-1)]||h,w*sst(.5,1.8,sdf.at(x,z)));};
-  /* bridges */
+  yield .90;/* bridges */
   G.br={};for(const id in BRIDGES){const b=BRIDGES[id],c=LL(b[0],b[1]);let bi=1,bd=1e9;G.han.forEach((p,i)=>{const d=Math.hypot(p[0]-c[0],p[1]-c[1]);if(d<bd&&i>0&&i<G.han.length-1){bd=d;bi=i;}});
     const p=G.han[bi],a=G.han[bi-1],q=G.han[bi+1];let tx=q[0]-a[0],tz=q[1]-a[1],l=Math.hypot(tx,tz);tx/=l;tz/=l;let nx=tz,nz=-tx;if(nz>0){nx=-nx;nz=-nz;}
     G.br[id]={id,x:p[0],z:p[1],nx,nz,hw:p[2],style:b[2],col:b[3]||[.7,.71,.7]};}
@@ -169,12 +180,12 @@ function buildGeo(){
   /* arterials bend around the landmark sites */
   const KP=KEEP.map(k=>{const c=LL(k[0],k[1]);return[c[0],c[1],k[2],k[3],Math.cos(k[4]||0),Math.sin(k[4]||0)];}),dodge=(P,w)=>{const push=()=>{let hit=false;for(let i=0;i<P.length;i++)for(const k of KP){const dx=P[i][0]-k[0],dz=P[i][1]-k[1],a=k[2]+w/2+.10,b=k[3]+w/2+.10;if(Math.abs(dx)>a+b||Math.abs(dz)>a+b)continue;const u=(dx*k[4]-dz*k[5])/a,v=(dx*k[5]+dz*k[4])/b,q=Math.pow(u**4+v**4,.25);if(q>=1)continue;const s=1/Math.max(q,.08),U=u*s*a,V=v*s*b;P[i]=[k[0]+U*k[4]+V*k[5],k[1]-U*k[5]+V*k[4]];hit=true;}return hit;};
     if(!push())return P;for(let n=0;n<8;n++){P=P.map((p,i)=>i&&i<P.length-1?[(P[i-1][0]+p[0]*2+P[i+1][0])/4,(P[i-1][1]+p[1]*2+P[i+1][1])/4]:p);push();}return resample(P,.8);};
-  const finish=(P,w,tr,riv)=>{P=dodge(P,w);if(P.length<4)return;const n=P.length,y=new Float32Array(n),el=new Uint8Array(n);
-    for(let i=0;i<n;i++){const s=sdf.at(P[i][0],P[i][1]);let g=Math.max(G.h(P[i][0],P[i][1]),.3)+.035;if(s<.5){el[i]=1;let big=false;for(const id in G.br){const b=G.br[id],dx=P[i][0]-b.x,dz=P[i][1]-b.z;if(Math.abs(dx*b.nz-dz*b.nx)<1&&Math.abs(dx*b.nx+dz*b.nz)<b.hw+1.5)big=true;}g=big?.95:.5;}y[i]=g;}
+  const finish=(P,w,tr,riv)=>{P=dodge(P,w);if(P.length<4)return;const n=P.length,y=new Float32Array(n),el=new Uint8Array(n),tn=new Uint8Array(n);
+    for(let i=0;i<n;i++){const s=sdf.at(P[i][0],P[i][1]);let g=Math.max(G.h(P[i][0],P[i][1]),.3)+.035;if(s<.5){el[i]=1;let big=false;for(const id in G.br){const b=G.br[id],dx=P[i][0]-b.x,dz=P[i][1]-b.z;if(Math.abs(dx*b.nz-dz*b.nx)<1&&Math.abs(dx*b.nx+dz*b.nz)<b.hw+1.5)big=true;}g=big?.95:.5;}else if(mt.at(P[i][0],P[i][1])>1.05){tn[i]=1;g=.35;}/* through the hill, not over it */y[i]=g;}
     for(let i=1;i<n;i++)if(y[i]<y[i-1]-.14)y[i]=y[i-1]-.14;for(let i=n-2;i>=0;i--)if(y[i]<y[i+1]-.14)y[i]=y[i+1]-.14;
     const len=[0];for(let i=1;i<n;i++)len.push(len[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
-    roads.push({p:P,y,el,w,tr,len,L:len[n-1],riv});};
-  for(const r of ROADS){const P=[];for(let k=2;k<r.length;k++){const q=r[k];if(typeof q==='string'){const b=G.br[q.slice(1)],s=q[0]==='+'?1:-1;[b.hw+3.1,b.hw+1,b.hw*.4,-b.hw*.4,-b.hw-1,-b.hw-3.1].forEach(t=>P.push([b.x+b.nx*t*s,b.z+b.nz*t*s]));}else P.push(LL(q[0],q[1]));}
+    roads.push({p:P,y,el,tn,w,tr,len,L:len[n-1],riv});};
+  for(const r of ROADS){yield .92;const P=[];for(let k=2;k<r.length;k++){const q=r[k];if(typeof q==='string'){const b=G.br[q.slice(1)],s=q[0]==='+'?1:-1;[b.hw+3.1,b.hw+1,b.hw*.4,-b.hw*.4,-b.hw-1,-b.hw-3.1].forEach(t=>P.push([b.x+b.nx*t*s,b.z+b.nz*t*s]));}else P.push(LL(q[0],q[1]));}
     finish(resample(chaikin(P,3),.8),r[0],r[1]);}
   for(const id of['railway','dangsan']){const b=G.br[id],P=[];for(const t of[b.hw+4,b.hw+1,0,-b.hw-1,-b.hw-4])P.push([b.x+b.nx*t,b.z+b.nz*t]);finish(resample(P,.8),.3,0);}
   /* Gangbyeonbuk-ro / Olympic-daero follow the banks */
@@ -182,6 +193,6 @@ function buildGeo(){
     for(let k=0;k<4;k++)P=P.map((p,i)=>i&&i<P.length-1?[(P[i-1][0]+p[0]*2+P[i+1][0])/4,(P[i-1][1]+p[1]*2+P[i+1][1])/4]:p);finish(resample(P,.8),.52,1.7,true);}
   /* distance to nearest arterial (minus half width) */
   const rf=G.rf=new Field(9);
-  for(const r of roads)for(const p of r.p){const ci=(p[0]-WX0)/GS,cj=(p[1]-WZ0)/GS;for(let j=Math.max(0,Math.floor(cj-5));j<=Math.min(GM-1,cj+5);j++)for(let i=Math.max(0,Math.floor(ci-5));i<=Math.min(GN-1,ci+5);i++){const d=Math.hypot(i-ci,j-cj)*GS-r.w/2,k=j*GN+i;if(d<rf.a[k])rf.a[k]=d;}}
+  for(const r of roads){yield .97;for(const p of r.p){const ci=(p[0]-WX0)/GS,cj=(p[1]-WZ0)/GS;for(let j=Math.max(0,Math.floor(cj-5));j<=Math.min(GM-1,cj+5);j++)for(let i=Math.max(0,Math.floor(ci-5));i<=Math.min(GN-1,ci+5);i++){const d=Math.hypot(i-ci,j-cj)*GS-r.w/2,k=j*GN+i;if(d<rf.a[k])rf.a[k]=d;}}}
   return G;
 }

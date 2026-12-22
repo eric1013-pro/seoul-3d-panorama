@@ -7,6 +7,7 @@ function mount(Comp,tpl,root){
   const q=new URLSearchParams(location.search),props={};
   if(q.get('t')&&isFinite(q.get('t')))props.startHour=Math.min(23.9,Math.max(0,+q.get('t')));
   if(q.get('s'))props.startSeason=q.get('s');
+  if(q.get('w'))props.startWeather=q.get('w');
   const c=new Comp(props),EVENTS=['onclick','oninput'];
   const get=(scope,path)=>path.trim().split('.').reduce((a,k)=>a==null?a:a[k],scope);
   const inner=s=>s.replace(/[{}]/g,'');
@@ -46,7 +47,7 @@ function mount(Comp,tpl,root){
     }
   };
   let old=[],queued=false;
-  const render=()=>{const out=[],vals=c.renderVals();tpl.content.childNodes.forEach(k=>build(k,vals,out));patch(root,old,out);old=out;};
+  const render=()=>{const out=[],vals=c.renderVals();tpl.content.childNodes.forEach(k=>build(k,vals,out));patch(root,old,out);old=out;const f=document.getElementById('first');f&&f.remove();};
   c._render=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;render();});};
   render();c.componentDidMount();
   return c;

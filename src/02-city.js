@@ -1,10 +1,10 @@
 /* material ids shared with the shaders */
-const T={VILLA:0,APT:1,GLASS:2,STONE:3,MID:4,PLAIN:5,GLOW:6,GIWA:7,WOOD:8,METAL:9,GOLD:10,LED:11,CAR:12,LEAFROOF:13,SEAT:14,PITCH:15,CAB:16};
+const T={VILLA:0,APT:1,GLASS:2,STONE:3,MID:4,PLAIN:5,GLOW:6,GIWA:7,WOOD:8,METAL:9,GOLD:10,LED:11,CAR:12,LEAFROOF:13,SEAT:14,PITCH:15,CAB:16,LAWN:40,PARK:41,PLAZA:42};
 class Inst{
   constructor(){this.f=[];this.c=[];this.n=0;}
   add(x,y,z,rot,sx,sy,sz,seed,col,type,roof,lit){this.f.push(x,y,z,rot,sx,sy,sz,seed);
     this.c.push(clamp(col[0]*255,0,255)|0,clamp(col[1]*255,0,255)|0,clamp(col[2]*255,0,255)|0,type,clamp(roof[0]*255,0,255)|0,clamp(roof[1]*255,0,255)|0,clamp(roof[2]*255,0,255)|0,clamp((lit==null?1:lit)*255,0,255)|0);this.n++;}
-  pack(order){const n=this.n,b=new ArrayBuffer(n*40),F=new Float32Array(b),U=new Uint8Array(b);for(let i=0;i<n;i++){const s=order?order[i]:i;for(let k=0;k<8;k++)F[i*10+k]=this.f[s*8+k];for(let k=0;k<8;k++)U[i*40+32+k]=this.c[s*8+k];}return b;}
+  pack(order){const n=order?order.length:this.n,b=new ArrayBuffer(n*40),F=new Float32Array(b),U=new Uint8Array(b);for(let i=0;i<n;i++){const s=order?order[i]:i;for(let k=0;k<8;k++)F[i*10+k]=this.f[s*8+k];for(let k=0;k<8;k++)U[i*40+32+k]=this.c[s*8+k];}return b;}
 }
 const D=(lon,lat,r,ang,w,hs)=>{const c=LL(lon,lat);const m={};let s=0;w.replace(/([vaomh])(\d+)/g,(_,k,n)=>{m[k]=+n;s+=+n;});return{x:c[0],z:c[1],r,a:ang*Math.PI/180,w:m,s,hs:hs||1};};
 const DIST=[
@@ -42,7 +42,8 @@ const PAL={
   glass:[[.20,.30,.37],[.26,.37,.42],[.15,.22,.29],[.32,.42,.45],[.36,.33,.28],[.18,.29,.32]],
   stone:[[.74,.71,.65],[.66,.62,.56],[.82,.80,.76],[.55,.52,.49],[.70,.63,.55]]
 };
-function buildCity(G,cv,q){
+const buildCity=(G,cv,q)=>drain(cityGen(G,cv,q));
+function* cityGen(G,cv,q){
   const rn=mkRng(20260),B=new Inst(),trees=[],lamps=[],S=cv.width/320,g=cv.getContext('2d');
   const pick=a=>a[(rn()*a.length)|0];
   g.fillStyle='rgb(0,62,0)';g.fillRect(0,0,cv.width,cv.height);g.setTransform(S,0,0,S,160*S,160*S);
@@ -50,7 +51,7 @@ function buildCity(G,cv,q){
   const nearHan=(x,z)=>{for(let i=0;i<G.han.length;i++){const p=G.han[i];if((p[0]-x)**2+(p[1]-z)**2<(p[2]+4.4)**2)return true;}return false;};
   const near=(x,z)=>{let b=0,bd=1e9;for(let i=0;i<DIST.length;i++){const d=DIST[i],e=((x-d.x)**2+(z-d.z)**2)/(d.r*d.r);if(e<bd){bd=e;b=i;}}return b;};
   const edge=(x,z)=>Math.hypot((x-3)/150,(z+8)/152);
-  const tree=(x,z,s,kind)=>{const h=G.h(x,z);if(h<.06)return;trees.push(x,h-(G.mt.at(x,z)>1?.17:.04),z,s,rn(),kind);};
+  const tree=(x,z,s,kind)=>{let h=G.h(x,z);if(h<.06)return;const M=G.mt.at(x,z);if(M>4){const av=(G.h(x+.6,z)+G.h(x-.6,z)+G.h(x,z+.6)+G.h(x,z-.6))/4;if(h-av>.16||G.rock(x,z)>.30)return;/* bare summits */h=Math.min(h,av-.06*sst(4,9,M));}trees.push(x,h-(M>1?Math.min(.17,s*.27):.04),z,s,rn(),kind);};
   const ok=(x,z,hw,mtMax,zi)=>{const s=G.sdf.at(x,z);if(s<3.25+hw*.5&&s<14){let han=false;/* small streams have no riverside highway */
       if(s<.55+hw)return false;if(G.rf.at(x,z)<.16+hw*.75)return false;}
     if(G.rf.at(x,z)<.14+hw*.8)return false;if(G.mt.at(x,z)>mtMax)return false;if(zoneAt(x,z,hw*.7))return false;return near(x,z)===zi;};
@@ -59,9 +60,13 @@ function buildCity(G,cv,q){
   /* keep sight lines to the monuments open */
   const CAPS=[[-11.5,-44,8.6,.42],[-11.5,-37,5.6,.95],[-11.5,-40,14,1.7],[17.2,-29.4,5.6,.62],[17.2,-29.4,9,1.3],[-13,-22.2,3.2,.36],[17.5,-34.5,3,.45],[75.5,28.9,8,1.1],[-82,-31,8,.8],[-67,9.1,5.5,.7],[99,30.5,5.2,1.7],[-44,22.4,2.6,1.2],[-2.38,-25.3,2.2,.36],[-14.6,-16.6,2.8,.62],[-19,12.5,3.4,.75],[-8.5,21.2,2.6,.42],[-5.73,-32.6,2.3,.55],[31.9,47.4,2.7,1.0],[111.6,25.8,2.6,.6]];
   const put=(x,z,rot,sx,h,sz,type,col,roof,lit)=>{for(const k of CAPS)if(h>k[3]&&(x-k[0])**2+(z-k[1])**2<k[2]*k[2])h=k[3]*(.8+.2*h2(x*9,z*9));mark(x,z,Math.min(.62,Math.max(sx,sz)*.42));const y=Math.min(G.h(x,z),G.h(x+sx*.4,z+sz*.4),G.h(x-sx*.4,z-sz*.4))-.05;B.add(x,y,z,rot,sx,h+.05,sz,rn(),col,type,roof,lit);return y+h+.05;};
+  /* lawns, car parks and paved forecourts: flat slabs that follow the ground */
+  const pad=(x,z,rot,sx,sz,type,tint)=>{const c=Math.cos(rot),s=Math.sin(rot),P=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5],[0,0]].map(o=>{const a=o[0]*sx,b=o[1]*sz;return[x+a*c+b*s,z-a*s+b*c];}),H=P.map(p=>G.h(p[0],p[1])),hi=Math.max(...H),lo=Math.min(...H);if(hi-lo>.075||lo<.08)return false;for(const p of P)if(G.rf.at(p[0],p[1])<.10||G.sdf.at(p[0],p[1])<.7||zoneAt(p[0],p[1],.05))return false;
+    const y=lo-.05,h=hi-y+(type===T.LAWN?.022:.012);B.add(x,y,z,rot,sx,h,sz,rn(),tint||[.42,.41,.39],type,[.4,.4,.4],0);return y+h;};
+  const CARC=[[.90,.90,.90],[.14,.14,.15],[.58,.60,.62],[.33,.35,.38],[.80,.80,.78],[.18,.28,.50],[.50,.12,.10]];
   const BW=4.3,BH=3.3,ST=.36;
-  DIST.forEach((d,di)=>{const ca=Math.cos(d.a),sa=Math.sin(d.a),N=Math.ceil(d.r*2.1/BH);
-    for(let j=-N;j<=N;j++)for(let i=-N;i<=N;i++){const lx=(i+(j&1?.5:0)*(h2(di,j)>.5?1:0))*(BW+ST),lz=j*(BH+ST),X=d.x+lx*ca-lz*sa,Zz=d.z+lx*sa+lz*ca;
+  for(let di=0;di<DIST.length;di++){const d=DIST[di];yield .42*di/DIST.length;const ca=Math.cos(d.a),sa=Math.sin(d.a),N=Math.ceil(d.r*2.1/BH);
+    for(let j=-N;j<=N;j++)for(let i=-N;i<=N;i++){if(i===-N&&!(j&3))yield .42*di/DIST.length;const lx=(i+(j&1?.5:0)*(h2(di,j)>.5?1:0))*(BW+ST),lz=j*(BH+ST),X=d.x+lx*ca-lz*sa,Zz=d.z+lx*sa+lz*ca;
       if(near(X,Zz)!==di)continue;const e=edge(X,Zz);if(e>1.02)continue;const far=e>.72;
       const s=G.sdf.at(X,Zz);if(s<-1)continue;const mh=G.mt.at(X,Zz);if(mh>1.9)continue;
       g.save();g.translate(X,Zz);g.rotate(d.a);
@@ -70,7 +75,7 @@ function buildCity(G,cv,q){
       g.fillStyle=t==='a'?'rgb(0,150,70)':t==='v'?'rgb(0,96,0)':t==='h'?'rgb(0,120,10)':'rgb(0,205,0)';g.fillRect(-BW/2,-BH/2,BW,BH);
       const W=(a,b)=>[X+a*ca-b*sa,Zz+a*sa+b*ca];
       if(t==='v'||t==='h'){const cs=far?.86:.62,nx=Math.floor(BW/cs),nz=Math.floor(BH/(cs*.93));g.fillStyle='rgb(0,30,0)';for(let b=1;b<nz;b+=2)g.fillRect(-BW/2,-BH/2+(b+.5)*BH/nz+ .0,BW,.07);
-        for(let b=0;b<nz;b++)for(let a=0;a<nx;a++){if(rn()<.05)continue;const p=W(-BW/2+(a+.5)*BW/nx+(rn()-.5)*.08,-BH/2+(b+.5)*BH/nz+(rn()-.5)*.06);
+        for(let b=0;b<nz;b++)for(let a=0;a<nx;a++){if(rn()<.05){if(!far&&q>.8){const g2=W(-BW/2+(a+.5)*BW/nx,-BH/2+(b+.5)*BH/nz);if(near(g2[0],g2[1])===di&&G.mt.at(g2[0],g2[1])<.5&&G.sdf.at(g2[0],g2[1])>1.2&&pad(g2[0],g2[1],-d.a,cs*.84,cs*.76,T.LAWN))for(let k=0;k<3;k++)tree(g2[0]+(rn()-.5)*.34,g2[1]+(rn()-.5)*.30,.17+rn()*.12,rn()<.25?1:0);}continue;}const p=W(-BW/2+(a+.5)*BW/nx+(rn()-.5)*.08,-BH/2+(b+.5)*BH/nz+(rn()-.5)*.06);
           if(!ok(p[0],p[1],cs*.35,t==='h'?.6:1.15,di)){if(G.mt.at(p[0],p[1])>.35&&G.sdf.at(p[0],p[1])>1&&G.rf.at(p[0],p[1])>.3&&rn()<.4)tree(p[0],p[1],.42+rn()*.2,0);continue;}
           if(t==='h'){G.hanok.push([p[0],G.h(p[0],p[1]),p[1],-d.a+(rn()<.3?Math.PI/2:0),.5+rn()*.12,.3+rn()*.06]);continue;}
           const main=G.rf.at(p[0],p[1])<.95,f=cs*.93;
@@ -79,12 +84,16 @@ function buildCity(G,cv,q){
           if(!far&&rn()<.55*q)B.add(p[0]+(rn()-.5)*sx*.4,top-.01,p[1]+(rn()-.5)*sz*.4,r,sx*.34,.06+rn()*.04,sz*.3,rn(),pick(PAL.villa),T.PLAIN,rn()<.25?[.86,.72,.2]:[.62,.61,.58],0);}}
       else if(t==='a'){const col=pick(PAL.apt),acc=pick([[.36,.46,.58],[.62,.42,.34],[.40,.50,.44],[.55,.55,.58],[.72,.56,.36],[.30,.36,.46]]),tower=rn()<.33,H=(.95+rn()*.95)*d.hs*(tower?1.35:1),nr=3,yaw=-d.a+(rn()<.18?Math.PI/2:0);
         if(tower||yaw!==-d.a){for(let b=0;b<2;b++)for(let a=0;a<3;a++){const p=W(-BW/2+(a+.5)*BW/3+(b?.25:-.25),-BH/2+(b+.5)*BH/2);if(!ok(p[0],p[1],.34,.75,di))continue;const h=H*(.88+rn()*.2);
-              const tp=put(p[0],p[1],yaw,.72,h,.34,T.APT,col,acc,1);put(p[0],p[1],yaw+Math.PI/2,.62,h*.985,.34,T.APT,col,acc,1);B.add(p[0],tp-.01,p[1],yaw,.3,.12,.24,rn(),acc,T.PLAIN,[.7,.7,.68],0);}}
+              const tp=put(p[0],p[1],yaw,.72,h,.34,T.APT,col,acc,1);put(p[0],p[1],yaw+Math.PI/2,.62,h*.985,.34,T.APT,col,acc,1);B.add(p[0],tp-.01,p[1],yaw,.3,.12,.24,rn(),acc,T.PLAIN,[.7,.7,.68],0);
+              if(!far&&q>.8&&pad(p[0],p[1],yaw,1.30,.98,T.LAWN)){for(const o of[[-.54,-.36],[.54,.36],[-.54,.36],[.54,-.36]])if(rn()<.62)tree(p[0]+o[0]*Math.cos(yaw)+o[1]*Math.sin(yaw),p[1]-o[0]*Math.sin(yaw)+o[1]*Math.cos(yaw),.20+rn()*.12,rn()<.14?1:0);}}}
         else for(let b=0;b<nr;b++)for(let a=0;a<3;a++){const p=W(-BW/2+(a+.5)*BW/3+(rn()-.5)*.1,-BH/2+(b+.5)*BH/nr);if(!ok(p[0],p[1],.42,.75,di))continue;const h=H*(b===0?.94:1);
-              const tp=put(p[0],p[1],yaw,1.18,h,.27,T.APT,col,acc,1);for(const o of[-.3,.3])B.add(p[0]+ca*o,tp-.01,p[1]+sa*o,yaw,.2,.08,.2,rn(),col,T.PLAIN,[.72,.72,.7],0);}
+              const tp=put(p[0],p[1],yaw,1.18,h,.27,T.APT,col,acc,1);for(const o of[-.3,.3])B.add(p[0]+ca*o,tp-.01,p[1]+sa*o,yaw,.2,.08,.2,rn(),col,T.PLAIN,[.72,.72,.7],0);
+              if(!far&&q>.8){const at=(u,v)=>[p[0]+u*ca-v*sa,p[1]+u*sa+v*ca],l=at(0,.31),k=at(0,-.34);if(pad(l[0],l[1],yaw,1.24,.27,T.LAWN))for(const u of[-.46,-.15,.16,.47])if(rn()<.55){const t=at(u+(rn()-.5)*.1,.33+(rn()-.5)*.08);tree(t[0],t[1],.17+rn()*.12,rn()<.14?1:0);}
+                const y=pad(k[0],k[1],yaw,1.24,.36,T.PARK);if(y)for(let c=0;c<14;c++)if(rn()<.42){const r=c%2?-.10:.10,u=-.53+(c>>1)*.177,m=at(u,-.34+r*.95);B.add(m[0],y-.002,m[1],yaw+Math.PI/2,.135+rn()*.015,.050+rn()*.012,.062,rn(),pick(CARC),T.CAR,[.1,.1,.1],0);}}}
         for(let k=0;k<(far?3:9)*q;k++){const p=W((rn()-.5)*BW,-BH/2+(Math.floor(rn()*4))*BH/3+(rn()-.5)*.1);if(G.rf.at(p[0],p[1])>.2&&G.sdf.at(p[0],p[1])>1.2&&!zoneAt(p[0],p[1],.1)&&near(p[0],p[1])===di)tree(p[0],p[1],.24+rn()*.14,rn()<.12?1:0);}}
       else{const off=t==='o',nx=off?3:4,nz=off?2:3;for(let b=0;b<nz;b++)for(let a=0;a<nx;a++){const p=W(-BW/2+(a+.5)*BW/nx,-BH/2+(b+.5)*BH/nz);const fx=BW/nx,fz=BH/nz;
           if(!ok(p[0],p[1],off?.5:.38,.75,di)){continue;}
+          if(!far&&q>.8&&pad(p[0],p[1],-d.a,fx*.985,fz*.97,T.PLAZA,off?[.60,.58,.55]:[.50,.49,.47])&&rn()<(off?.85:.5))for(const o of[[-.46,-.44],[.46,-.44],[-.46,.44],[.46,.44]])if(rn()<.6)tree(p[0]+o[0]*fx*ca-o[1]*fz*sa,p[1]+o[0]*fx*sa+o[1]*fz*ca,.15+rn()*.08,rn()<.12?1:0);
           const r=rn();if(off){let h=(1.0+3.1*Math.pow(r,2.3)+rn()*.5)*d.hs;const gl=rn()<.62,col=gl?pick(PAL.glass):pick(PAL.stone),ty=gl?T.GLASS:T.STONE;let sx=fx*(.62+rn()*.24),sz=fz*(.58+rn()*.26);if(h>2.4){sx=Math.min(sx,1.05);sz=Math.min(sz,1.05);}
             const rv=.62+rn()*.2,rf=[rv,rv*.99,rv*.965];
             if(rn()<.35&&h>1.5){const ph=.3+rn()*.3;put(p[0],p[1],-d.a,Math.min(fx*.92,sx*1.35),ph,Math.min(fz*.92,sz*1.35),T.MID,pick(PAL.stone),rf,1);}
@@ -94,27 +103,37 @@ function buildCity(G,cv,q){
             if(h>3.1&&tp>2.6)lamps.push(p[0],tp+.2,p[1],.42,1,.12,.08,2+rn());}
           else{const h=(.42+rn()*rn()*1.5)*d.hs,sx=fx*(.72+rn()*.18),sz=fz*(.72+rn()*.18);const tp=put(p[0],p[1],-d.a,sx,h,sz,T.MID,rn()<.45?pick(PAL.glass):pick(PAL.stone),pick(PAL.vroof),1);if(!far&&rn()<.6*q)B.add(p[0],tp-.01,p[1],-d.a,sx*.4,.08,sz*.36,rn(),[.6,.6,.58],T.PLAIN,[.5,.5,.5],0);}}}
       g.restore();}
-  });
-  for(let z=-140;z<128;z+=.66)for(let x=-138;x<142;x+=.66){const X=x+(rn()-.5)*.16,Zz=z+(rn()-.5)*.16;if(edge(X,Zz)>1)continue;const mh=G.mt.at(X,Zz),sd=G.sdf.at(X,Zz);if(mh>1.3||sd<.9)continue;if(G.rf.at(X,Zz)<.34||(sd<3.4&&G.rf.at(X,Zz)>-1&&nearHan(X,Zz)))continue;if(busy(X,Zz,.24)||zoneAt(X,Zz,.3))continue;
+  }
+  for(let z=-140;z<128;z+=(yield .42+.18*(z+140)/268,.66))for(let x=-138;x<142;x+=.66){const X=x+(rn()-.5)*.16,Zz=z+(rn()-.5)*.16;if(edge(X,Zz)>1)continue;const mh=G.mt.at(X,Zz),sd=G.sdf.at(X,Zz);if(mh>1.3||sd<.9)continue;if(G.rf.at(X,Zz)<.34||(sd<3.4&&G.rf.at(X,Zz)>-1&&nearHan(X,Zz)))continue;if(busy(X,Zz,.24)||zoneAt(X,Zz,.3))continue;
     if(mh>.62&&rn()<.75||rn()<.10){tree(X,Zz,.36+rn()*.2,rn()<.1?1:0);continue;}const d=DIST[near(X,Zz)],f=.52+rn()*.1,main=G.rf.at(X,Zz)<.95;const top=put(X,Zz,-d.a+(rn()-.5)*.1,f,main?.4+rn()*.5:.2+rn()*.2,f*(.8+rn()*.2),main?T.MID:T.VILLA,pick(main?PAL.stone:PAL.villa),pick(PAL.vroof),1);if(rn()<.4*q)B.add(X,top-.01,Zz,-d.a,f*.32,.07,f*.3,rn(),pick(PAL.villa),T.PLAIN,[.6,.6,.57],0);}
+  /* rooftop water tanks and air conditioners, cars parked in the back streets: only drawn close up */
+  {const n0=B.n,TK=[[.86,.70,.16],[.20,.40,.62],[.78,.79,.78],[.62,.64,.62]],PC=[[.90,.90,.90],[.14,.14,.15],[.58,.60,.62],[.33,.35,.38],[.80,.80,.78],[.18,.28,.50],[.50,.12,.10]];
+    for(let i=0;i<n0;i++){if(!(i&2047))yield .62;const t=B.c[i*8+3];if(t===T.PLAIN||t>4||rn()>q)continue;const f=i*8,x=B.f[f],z=B.f[f+2],r=B.f[f+3],sx=B.f[f+4],sy=B.f[f+5],sz=B.f[f+6];if(edge(x,z)>.74||Math.min(sx,sz)<.3)continue;const y=B.f[f+1]+sy-.004,c=Math.cos(r),s=Math.sin(r),at=(u,v)=>[x+u*sx*c+v*sz*s,z-u*sx*s+v*sz*c];
+      if(t===T.VILLA){if(rn()<.55){const p=at(rn()<.5?-.32:.32,rn()<.5?-.30:.30);B.add(p[0],y,p[1],r,.062,.050+rn()*.02,.062,rn(),pick(TK),T.PLAIN,[.72,.72,.70],0);}if(rn()<.40){const p=at(.10+rn()*.2,-.34);B.add(p[0],y,p[1],r,.036,.030,.022,rn(),[.80,.80,.78],T.PLAIN,[.60,.61,.61],0);}}
+      else if(t===T.MID||t===T.STONE||t===T.GLASS){const k=1+(rn()*4|0),v=rn()<.5?-.39:.39;for(let j=0;j<k;j++){const p=at(-.30+j*.17,v);B.add(p[0],y,p[1],r,.055,.045,.040,rn(),[.74,.75,.75],T.PLAIN,[.44,.46,.47],0);}}}
+    for(let z=-120;z<110;z+=(yield .64+.06*(z+120)/230,.86))for(let x=-112;x<122;x+=.86){if(rn()>.52*q)continue;const X=x+rn()*.8,Y=z+rn()*.8;if(edge(X,Y)>.76||G.sdf.at(X,Y)<2.4||G.mt.at(X,Y)>.7||G.rf.at(X,Y)<.16||busy(X,Y,.05))continue;const o=zoneAt(X,Y,.1);if(o)continue;const a=-DIST[near(X,Y)].a+(rn()<.3?Math.PI/2:0),k=rn()<.35?2+(rn()*3|0):1;for(let j=0;j<k;j++)B.add(X+Math.sin(a)*j*.092,G.h(X,Y)+.004,Y+Math.cos(a)*j*.092,a,.135+rn()*.02,.050+rn()*.012,.062,rn(),pick(PC),T.CAR,[.1,.1,.1],0);}}
   /* zones and lakeside green on the ground map */
-  for(const o of ZONES){g.save();g.translate(o.x,o.z);g.rotate(o.r);g.fillStyle=o.k==='p'?'rgb(0,40,255)':'rgb(0,225,0)';g.fillRect(-o.a,-o.b,o.a*2,o.b*2);
+  for(const o of ZONES){yield .72;g.save();g.translate(o.x,o.z);g.rotate(o.r);g.fillStyle=o.k==='p'?'rgb(0,40,255)':'rgb(0,225,0)';g.fillRect(-o.a,-o.b,o.a*2,o.b*2);
     if(o.k==='p'){g.strokeStyle='rgb(0,170,60)';g.lineWidth=.09;for(let k=0;k<3;k++){g.beginPath();g.ellipse((h2(k,o.x)-.5)*o.a*.6,(h2(o.z,k)-.5)*o.b*.6,o.a*(.35+.2*k),o.b*(.3+.22*k),k,0,7);g.stroke();}
       const c=Math.cos(o.r),s=Math.sin(o.r),n=Math.floor(o.a*o.b*4*1.7*q);for(let i=0;i<n;i++){const u=(rn()*2-1)*o.a,v=(rn()*2-1)*o.b;if(fbm((o.x+u)*.5,(o.z+v)*.5,2)<.46)continue;const x=o.x+u*c-v*s,z=o.z+u*s+v*c;if(G.sdf.at(x,z)>.5&&G.rf.at(x,z)>.25&&G.mt.at(x,z)<3)tree(x,z,.36+rn()*.22,rn()<.16?1:0);}}
     g.restore();}
   /* arterials with lane markings */
-  g.lineJoin='round';g.lineCap='butt';const path=r=>{g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));};
+  g.lineJoin='round';g.lineCap='butt';const path=r=>{g.beginPath();r.p.forEach((p,i)=>i&&!r.tn[i]?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));};
   for(const r of G.roads){if(!r.tr)continue;path(r);g.strokeStyle='rgb(0,215,0)';g.lineWidth=r.w+.16;g.stroke();}
   for(const r of G.roads){if(!r.tr)continue;path(r);g.strokeStyle='rgb(255,0,0)';g.lineWidth=r.w;g.stroke();}
-  for(const r of G.roads){if(!r.tr)continue;path(r);g.strokeStyle='rgb(255,200,0)';g.lineWidth=.03;g.stroke();if(r.w>.38){g.setLineDash([.16,.16]);g.strokeStyle='rgb(255,120,0)';for(const o of[-.25,.25]){g.beginPath();r.p.forEach((p,i)=>{const a=r.p[Math.max(0,i-1)],b=r.p[Math.min(r.p.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,x=p[0]-(b[1]-a[1])/l*o*r.w,z=p[1]+(b[0]-a[0])/l*o*r.w;i?g.lineTo(x,z):g.moveTo(x,z);});g.stroke();}g.setLineDash([]);}}
+  for(const r of G.roads){if(!r.tr)continue;path(r);g.strokeStyle='rgb(255,200,0)';g.lineWidth=.03;g.stroke();if(r.w>.38){g.setLineDash([.16,.16]);g.strokeStyle='rgb(255,120,0)';for(const o of[-.25,.25]){g.beginPath();r.p.forEach((p,i)=>{const a=r.p[Math.max(0,i-1)],b=r.p[Math.min(r.p.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,x=p[0]-(b[1]-a[1])/l*o*r.w,z=p[1]+(b[0]-a[0])/l*o*r.w;i&&!r.tn[i]?g.lineTo(x,z):g.moveTo(x,z);});g.stroke();}g.setLineDash([]);}}
   /* forests */
-  for(let z=WZ0+6;z<WZ1-6;z+=.59/Math.sqrt(q))for(let x=WX0+6;x<WX1-6;x+=.59/Math.sqrt(q)){const X=x+(rn()-.5)*.7,Y=z+(rn()-.5)*.7,m=G.mt.at(X,Y);if(m<.5)continue;const ed=edge(X,Y);if(ed>1.12||ed>.98&&rn()<.55)continue;
-    if(m<1.2&&near(X,Y)>=0&&m<.62+.5*rn())continue;const sl=Math.hypot(G.mt.at(X+.6,Y)-G.mt.at(X-.6,Y),G.mt.at(X,Y+.6)-G.mt.at(X,Y-.6))/1.2;if(m>5.5&&sl>.95+(.5-rn())*.7)continue;if(m>9.5&&rn()<.55)continue;if(zoneAt(X,Y,0)||G.rf.at(X,Y)<.35)continue;tree(X,Y,.40+rn()*.28,rn()<.05?1:0);}
+  for(let z=WZ0+6;z<WZ1-6;z+=(yield .74+.20*(z-WZ0)/(WZ1-WZ0),.44/Math.sqrt(q)))for(let x=WX0+6;x<WX1-6;x+=.44/Math.sqrt(q)){const X=x+(rn()-.5)*.44,Y=z+(rn()-.5)*.44,m=G.mt.at(X,Y);if(m<.5)continue;const ed=edge(X,Y);if(ed>1.30||ed>.98&&rn()<.50)continue;
+    if(m<1.2&&near(X,Y)>=0&&m<.62+.5*rn())continue;const sl=Math.hypot(G.mt.at(X+.6,Y)-G.mt.at(X-.6,Y),G.mt.at(X,Y+.6)-G.mt.at(X,Y-.6))/1.2;if(m>5.5&&sl>.95+(.5-rn())*.7)continue;if(m>9.5&&rn()<.55)continue;if(zoneAt(X,Y,0)||G.rf.at(X,Y)<.35)continue;const big=sst(.7,2.2,m);tree(X,Y,lerp(.32,.46,big)+rn()*lerp(.16,.22,big),rn()<.05?1:0);}
+  /* thickets that close the gaps on the two hills seen from close by */
+  if(q>.8)for(const c of[[126.9882,37.5512,9],[126.974,37.5925,9.5],[126.9595,37.578,6]]){const o=LL(c[0],c[1]);for(let z=-c[2];z<c[2];z+=(yield .95,.30))for(let x=-c[2];x<c[2];x+=.30){const X=o[0]+x+(rn()-.5)*.3,Y=o[1]+z+(rn()-.5)*.3,m=G.mt.at(X,Y);if(x*x+z*z>c[2]*c[2]||m<.9||m>7||zoneAt(X,Y,0)||G.rf.at(X,Y)<.3||busy(X,Y,.12))continue;tree(X,Y,.20+rn()*.16,rn()<.06?1:0);}}
+  /* street trees */
+  for(const r of G.roads){yield .97;if(!r.tr||r.riv)continue;for(let i=2;i<r.p.length-2;i++){const p=r.p[i],a=r.p[i-1];if(r.el[i]||edge(p[0],p[1])>.86)continue;const l=Math.hypot(p[0]-a[0],p[1]-a[1])||1,nx=-(p[1]-a[1])/l,nz=(p[0]-a[0])/l;for(const s of[-1,1])for(let k=0;k<2;k++){if(rn()>.72*q)continue;const o=(r.w/2+.085)*s,u=(k-.5)*.4,x=p[0]+nx*o+nz*u,z=p[1]+nz*o-nx*u;if(G.sdf.at(x,z)<.6||G.rf.at(x,z)<.05)continue;tree(x,z,.155+rn()*.075,rn()<.10?1:0);}}}
   /* riverside parks */
   G.han.forEach((p,i)=>{if(!i||i>=G.han.length-1||Math.abs(p[0])>140)return;const a=G.han[i-1],b=G.han[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;for(const sd of[1,-1])for(let k=0;k<5*q;k++){const o=(p[2]+.7+rn()*1.25)*sd,u=(rn()-.5)*2.6,x=p[0]+tz*o+tx*u,z=p[1]-tx*o+tz*u;if(G.sdf.at(x,z)<.45||G.rf.at(x,z)<.2)continue;const yeo=x>-72&&x<-40&&z>2&&z<24;tree(x,z,.2+rn()*.16,yeo||rn()<.16?1:0);}});
   for(const L of LAKES.slice(0,2)){const c=LL(L[0],L[1]);for(let k=0;k<34;k++){const a=k/34*6.283;tree(c[0]+Math.cos(a)*(L[2]+.42),c[1]+Math.sin(a)*(L[3]+.4),.24+rn()*.08,1);}}
   for(const L of ISLES){const c=LL(L[0],L[1]),n=L===ISLES[2]?10:34;for(let k=0;k<n;k++){const a=rn()*6.28,r=Math.sqrt(rn())*.75,u=Math.cos(a)*r*L[2],v=Math.sin(a)*r*L[3],ca=Math.cos(L[4]),sa=Math.sin(L[4]);tree(c[0]+u*ca-v*sa,c[1]+u*sa+v*ca,.28+rn()*.16,0);}}
   /* street lamps */
-  for(const r of G.roads){if(!r.tr)continue;for(let i=1,k=0;i<r.p.length-1;i++){const p=r.p[i],a=r.p[i-1];if(edge(p[0],p[1])>1)continue;const l=Math.hypot(p[0]-a[0],p[1]-a[1])||1,o=(r.w/2+.03)*(i&1?1:-1),br=r.el[i];lamps.push(p[0]-(p[1]-a[1])/l*o,r.y[i]+.17,p[1]+(p[0]-a[0])/l*o,br?.17:.14,1,br?.80:.70,br?.55:.38,0);if(br)lamps.push(p[0]+(p[1]-a[1])/l*o,r.y[i]+.17,p[1]-(p[0]-a[0])/l*o,.17,1,.8,.55,0);}}
+  for(const r of G.roads){if(!r.tr)continue;for(let i=1,k=0;i<r.p.length-1;i++){const p=r.p[i],a=r.p[i-1];if(edge(p[0],p[1])>1||r.tn[i])continue;const l=Math.hypot(p[0]-a[0],p[1]-a[1])||1,o=(r.w/2+.03)*(i&1?1:-1),br=r.el[i];lamps.push(p[0]-(p[1]-a[1])/l*o,r.y[i]+.17,p[1]+(p[0]-a[0])/l*o,br?.17:.14,1,br?.80:.70,br?.55:.38,0);if(br)lamps.push(p[0]+(p[1]-a[1])/l*o,r.y[i]+.17,p[1]-(p[0]-a[0])/l*o,.17,1,.8,.55,0);}}
   return{B,trees,lamps,edge,rn,near};
 }

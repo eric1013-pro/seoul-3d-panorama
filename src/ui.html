@@ -8,12 +8,11 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
 <style>
 body{margin:0;background:#0a0f1e}
 a{color:#ffc46b}a:hover{color:#ffe0b0}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #ffc46b;outline-offset:2px}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid #ffc46b;outline-offset:2px}
 .nav button:hover,.seg button:hover,.ic:hover{background:rgba(255,255,255,.14)}
 .day{-webkit-appearance:none;appearance:none;background:transparent;height:44px;margin:0;width:100%;cursor:pointer}
 .day::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,#0c1226 0%,#131c3b 19%,#7a5a78 24%,#e9a77a 27.5%,#a9c6e6 34%,#8dbcf0 52%,#a8c4de 67%,#f0b777 74%,#e2754a 78%,#6a4a78 80.5%,#1d2450 84%,#0c1226 92%);box-shadow:0 0 0 1px rgba(255,255,255,.28)}
@@ -21,32 +20,57 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 .day::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-7px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 5px rgba(10,15,30,.45)}
 .day::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 5px rgba(10,15,30,.45)}
 .nav{scrollbar-width:none}.nav::-webkit-scrollbar{display:none}
-@media (min-width:821px) and (max-width:1380px){.nav button{padding:0 6px!important;font-size:14px!important}}
-@media (max-width:820px){.foot{padding:70px 12px 14px!important}.nav{justify-content:flex-start!important}.bar{padding:0 8px!important;gap:4px 10px!important}.slide{order:-1;flex-basis:100%!important}.head{padding:66px 20px 50px!important}.head h1{font-size:48px!important}.lab{font-size:13px!important}}
+.fade{transition:opacity .7s ease,visibility .7s}
+.lb{transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.bar3{transition:transform .35s ease-out}
+.qs option{color:#14181f;background:#fff}
+@media (prefers-reduced-motion:reduce){.fade,.lb,.bar3{transition:none}}
+@media (min-width:821px) and (max-width:1380px){.nav button{padding:0 6px!important;font-size:14px!important}.bar{gap:4px 12px!important}}
+@media (max-width:820px){.foot{padding:70px 12px 14px!important}.nav{justify-content:flex-start!important}.bar{padding:0 4px!important;gap:4px 10px!important;justify-content:space-between}.slide{order:-1;flex-basis:100%!important}.head{padding:62px 20px 50px!important}.head h1{font-size:48px!important}.lab{font-size:13px!important}.tools{top:12px!important;right:12px!important}.seg button{min-width:38px!important;padding:0 5px!important}.cap{left:20px!important;right:20px!important}}
 </style>
 </helmet>
-<div style="position: relative; width: 100%; height: 100vh; min-height: 620px; overflow: hidden; background: #0a0f1e; color: #fff; font-family: 'IBM Plex Sans KR', system-ui, sans-serif; font-size: 15px; line-height: 1.5; user-select: none">
-<canvas ref="{{ canvasRef }}" tabindex="0" role="img" aria-label="서울의 3D 모형. 끌어서 돌리고, 휠로 확대하고, 화살표 키로도 움직입니다." style="position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab"></canvas>
-<div ref="{{ labelsRef }}" style="position: absolute; inset: 0; pointer-events: none; overflow: hidden">
-<sc-for list="{{ places }}" as="p" hint-placeholder-count="10"><button class="lab" data-lab onClick="{{ p.go }}" tabindex="-1" aria-hidden="true" style="position: absolute; left: 0; top: 0; padding: 0 0 26px; border: 0; background: linear-gradient(rgba(255,255,255,.85), rgba(255,255,255,.85)) center bottom / 1px 22px no-repeat; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-shadow: 0 0 3px rgba(8,12,26,.95), 0 1px 10px rgba(8,12,26,.9); opacity: 0; pointer-events: auto; transition: opacity .25s">{{ p.name }}</button></sc-for>
+<div style="position: relative; width: 100%; height: 100vh; min-height: 560px; overflow: hidden; background: linear-gradient(#0a0f1e, #1c2747 33%, #141c36 45%, #0a0f1e); color: #fff; font-family: 'IBM Plex Sans KR', system-ui, sans-serif; font-size: 15px; line-height: 1.5; user-select: none">
+<div ref="{{ stageRef }}" style="position: absolute; inset: 0"></div>
+<div ref="{{ loaderRef }}" style="position: absolute; inset: 0; pointer-events: none; overflow: hidden"></div>
+<div ref="{{ labelsRef }}" class="fade" style="position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: {{ uiOp }}; visibility: {{ uiVis }}">
+<sc-for list="{{ places }}" as="p" hint-placeholder-count="11"><button class="lab" data-lab onClick="{{ p.go }}" tabindex="-1" aria-hidden="true" style="position: absolute; left: 0; top: 0; padding: 0 0 26px; border: 0; background: linear-gradient(rgba(255,255,255,.85), rgba(255,255,255,.85)) center bottom / 1px 22px no-repeat; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-shadow: 0 0 3px rgba(8,12,26,.95), 0 1px 10px rgba(8,12,26,.9); opacity: 0; pointer-events: auto; transition: opacity .25s">{{ p.name }}</button></sc-for>
 </div>
-<header class="head" style="position: absolute; left: 0; top: 0; width: min(720px, 100%); box-sizing: border-box; padding: 72px 44px 120px; background: radial-gradient(ellipse 100% 100% at 0% 0%, rgba(12,16,34,.40), rgba(12,16,34,.20) 45%, rgba(12,16,34,0) 82%); pointer-events: none">
-<h1 style="margin: 0; font-family: Hahmlet, serif; font-weight: 700; font-size: 72px; line-height: 1.05; letter-spacing: -0.02em; text-shadow: 0 1px 24px rgba(8,12,26,.55)">서울</h1>
-<div aria-live="polite" style="margin-top: 14px; max-width: 400px; text-shadow: 0 0 3px rgba(8,12,26,.8), 0 0 14px rgba(8,12,26,.9)">
+<header class="head fade" style="position: absolute; left: 0; top: 0; width: min(720px, 100%); box-sizing: border-box; padding: 72px 44px 120px; background: radial-gradient(ellipse 100% 100% at 0% 0%, rgba(12,16,34,.40), rgba(12,16,34,.20) 45%, rgba(12,16,34,0) 82%); pointer-events: none; opacity: {{ headOp }}">
+<h1 style="margin: 0; font-family: Hahmlet, 'Nanum Myeongjo', Batang, serif; font-weight: 700; font-size: 72px; line-height: 1.05; letter-spacing: -0.02em; text-shadow: 0 1px 24px rgba(8,12,26,.55)">서울</h1>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}"><div style="margin-top: 14px; max-width: 400px">
+<p role="status" data-loading style="margin: 0; font-size: 19px; font-weight: 600; word-break: keep-all">{{ loadText }}</p>
+<div role="progressbar" aria-label="도시 준비" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ loadNum }}" style="margin-top: 12px; width: 260px; height: 3px; background: rgba(255,255,255,.2); overflow: hidden"><div class="bar3" style="width: 100%; height: 3px; background: #ffc46b; transform-origin: 0 50%; transform: scaleX({{ loadK }})"></div></div>
+<p aria-hidden="true" style="margin: 8px 0 0; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums">{{ loadPct }}</p>
+<sc-if value="{{ slow }}" hint-placeholder-val="{{ false }}"><div style="margin-top: 14px; pointer-events: auto"><p style="margin: 0 0 10px; font-size: 15px; word-break: keep-all">평소보다 오래 걸리고 있습니다. 다른 3D 화면이나 탭을 닫으면 빨라집니다.</p><button class="ic" onClick="{{ retry }}" style="min-height: 44px; padding: 0 20px; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: transparent; font-size: 15px; font-weight: 600">다시 시도</button></div></sc-if>
+</div></sc-if>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}"><div aria-live="polite" style="margin-top: 14px; max-width: 400px; text-shadow: 0 0 3px rgba(8,12,26,.8), 0 0 14px rgba(8,12,26,.9)">
 <p style="margin: 0; font-size: 19px; font-weight: 600">{{ curName }}</p>
 <p style="margin: 4px 0 0; font-size: 15px; font-weight: 500; text-wrap: pretty; word-break: keep-all">{{ curText }}</p>
-</div>
+</div></sc-if>
 </header>
-<footer class="foot" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 80px 32px 14px; background: linear-gradient(rgba(8,12,26,0), rgba(8,12,26,.74) 62%); display: flex; flex-direction: column; gap: 8px; pointer-events: none">
+<div class="tools fade" style="position: absolute; top: 24px; right: 32px; display: flex; gap: 8px; opacity: {{ uiOp }}; visibility: {{ uiVis }}">
+<button class="ic" onClick="{{ startTour }}" style="min-height: 44px; padding: 0 18px; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: rgba(12,16,34,.30); font-size: 15px; font-weight: 600">시네마틱 투어</button>
+<label style="display: flex; align-items: center; min-height: 42px; padding: 0 6px 0 16px; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: rgba(12,16,34,.30); font-size: 15px; font-weight: 600">화질<select class="qs" ref="{{ qualRef }}" onInput="{{ onQual }}" style="min-height: 42px; margin-left: 4px; padding: 0 6px; border: 0; border-radius: 20px; background: transparent; font-weight: 600"><option value="auto">자동</option><option value="low">낮음</option><option value="mid">보통</option><option value="high">높음</option><option value="ultra">최고</option></select></label>
+</div>
+<div class="lb" aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 9vh; background: #05070d; transform: {{ barT }}; pointer-events: none"></div>
+<div class="lb" aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 9vh; background: #05070d; transform: {{ barB }}; pointer-events: none"></div>
+<sc-if value="{{ touring }}" hint-placeholder-val="{{ false }}"><div class="cap" style="position: absolute; left: 44px; right: 44px; bottom: calc(9vh + 24px); display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; pointer-events: none">
+<div aria-live="polite" style="max-width: 460px; opacity: {{ capOp }}; transition: opacity .4s; text-shadow: 0 0 3px rgba(8,12,26,.8), 0 0 16px rgba(8,12,26,.9)"><p style="margin: 0; font-family: Hahmlet, 'Nanum Myeongjo', Batang, serif; font-size: 34px; font-weight: 700; line-height: 1.15">{{ curName }}</p><p style="margin: 6px 0 0; font-size: 15px; font-weight: 500; word-break: keep-all">{{ curText }}</p></div>
+<button class="ic" onClick="{{ stopTour }}" style="flex: none; min-height: 44px; padding: 0 18px; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: rgba(12,16,34,.45); font-size: 15px; font-weight: 600; pointer-events: auto">투어 끝내기</button>
+</div></sc-if>
+<footer class="foot fade" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 80px 32px 14px; background: linear-gradient(rgba(8,12,26,0), rgba(8,12,26,.74) 62%); display: flex; flex-direction: column; gap: 8px; pointer-events: none; opacity: {{ uiOp }}; visibility: {{ uiVis }}">
 <nav class="nav" aria-label="명소로 이동" style="display: flex; justify-content: space-between; gap: 2px; margin-right: 52px; overflow-x: auto; pointer-events: auto">
-<sc-for list="{{ places }}" as="p" hint-placeholder-count="10"><button onClick="{{ p.go }}" aria-pressed="{{ p.on }}" style="flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: {{ p.bg }}; color: {{ p.fg }}; font-size: 15px; font-weight: 500; white-space: nowrap">{{ p.name }}</button></sc-for>
+<sc-for list="{{ places }}" as="p" hint-placeholder-count="11"><button onClick="{{ p.go }}" aria-pressed="{{ p.on }}" style="flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: {{ p.bg }}; color: {{ p.fg }}; font-size: 15px; font-weight: 500; white-space: nowrap">{{ p.name }}</button></sc-for>
 </nav>
 <div class="bar" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 0 12px; pointer-events: auto">
-<div style="display: flex; align-items: baseline; gap: 10px; min-width: 178px"><span ref="{{ clockRef }}" style="font-size: 36px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em">18:54</span><span ref="{{ phaseRef }}" style="font-size: 15px; font-weight: 500">해질녘</span></div>
-<div class="slide" style="flex: 1 1 320px; display: flex"><label for="day" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">하루 중 시각</label><input id="day" class="day" ref="{{ dayRef }}" type="range" min="0" max="23.98" step="0.02" onInput="{{ onDay }}"></div>
+<div style="display: flex; align-items: baseline; gap: 10px; min-width: 178px"><span ref="{{ clockRef }}" style="font-size: 36px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em">18:48</span><span ref="{{ phaseRef }}" style="font-size: 15px; font-weight: 500">해질녘</span></div>
+<div class="slide" style="flex: 1 1 260px; display: flex"><label for="day" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">하루 중 시각</label><input id="day" class="day" ref="{{ dayRef }}" type="range" min="0" max="23.98" step="0.02" onInput="{{ onDay }}"></div>
 <button class="ic" onClick="{{ togglePlay }}" aria-pressed="{{ playing }}" style="min-height: 44px; min-width: 100px; padding: 0 16px; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: transparent; font-size: 15px; font-weight: 600">{{ playLabel }}</button>
 <div class="seg" role="group" aria-label="계절" style="display: flex; gap: 2px">
-<sc-for list="{{ seasons }}" as="s" hint-placeholder-count="4"><button onClick="{{ s.set }}" aria-pressed="{{ s.on }}" style="min-width: 48px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 6px; background: {{ s.bg }}; color: {{ s.fg }}; font-size: 15px; font-weight: 600">{{ s.name }}</button></sc-for>
+<sc-for list="{{ seasons }}" as="s" hint-placeholder-count="4"><button onClick="{{ s.set }}" aria-pressed="{{ s.on }}" style="min-width: 46px; min-height: 44px; padding: 0 7px; border: 0; border-radius: 6px; background: {{ s.bg }}; color: {{ s.fg }}; font-size: 15px; font-weight: 600">{{ s.name }}</button></sc-for>
+</div>
+<div class="seg" role="group" aria-label="날씨" style="display: flex; gap: 2px">
+<sc-for list="{{ weathers }}" as="w" hint-placeholder-count="4"><button onClick="{{ w.set }}" aria-pressed="{{ w.on }}" style="min-width: 46px; min-height: 44px; padding: 0 7px; border: 0; border-radius: 6px; background: {{ w.bg }}; color: {{ w.fg }}; font-size: 15px; font-weight: 600">{{ w.name }}</button></sc-for>
 </div>
 <div style="display: flex; gap: 2px">
 <button class="ic" onClick="{{ zoomIn }}" aria-label="확대" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"></path></svg></button>
@@ -54,11 +78,10 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 </div>
 </div>
 </footer>
-<sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; inset: 0; background: #0a0f1e; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; padding: 24px"><p style="margin: 0; font-family: Hahmlet, serif; font-weight: 700; font-size: 56px; line-height: 1">서울</p><p style="margin: 0; font-size: 16px">{{ loadText }}</p><div style="width: 220px; height: 3px; background: rgba(255,255,255,.2)"><div style="height: 3px; width: {{ loadPct }}; background: #ffc46b"></div></div></div></sc-if>
-<sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}"><div role="alert" style="position: absolute; inset: 0; background: #0a0f1e; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px"><p style="margin: 0; font-size: 20px; font-weight: 600">3D 화면을 열지 못했습니다</p><p style="margin: 0; max-width: 380px; font-size: 15px; word-break: keep-all">이 브라우저에서 WebGL 2가 꺼져 있거나 그래픽 메모리가 부족합니다. 하드웨어 가속을 켜고 다시 열어 주세요.</p><button class="ic" onClick="{{ retry }}" style="min-height: 44px; padding: 0 20px; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: transparent; font-size: 15px; font-weight: 600">다시 열기</button></div></sc-if>
+<sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}"><div role="alert" style="position: absolute; inset: 0; background: linear-gradient(#0a0f1e, #1c2747 33%, #141c36 45%, #0a0f1e); display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px"><p style="margin: 0; font-size: 20px; font-weight: 600; word-break: keep-all">{{ failTitle }}</p><p style="margin: 0; max-width: 400px; font-size: 15px; word-break: keep-all; text-wrap: pretty">{{ failText }}</p><button class="ic" onClick="{{ retry }}" style="min-height: 44px; padding: 0 20px; border: 1px solid rgba(255,255,255,.55); border-radius: 22px; background: transparent; font-size: 15px; font-weight: 600">다시 시도</button></div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"startHour":{"editor":"range","default":18.9,"min":0,"max":23.9,"step":0.1,"section":"장면"},"startSeason":{"editor":"enum","default":"여름","options":["봄","여름","가을","겨울"],"section":"장면"},"showLabels":{"editor":"boolean","default":true,"section":"장면"},"autoOrbit":{"editor":"boolean","default":true,"section":"장면"},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"startHour":{"editor":"range","default":18.8,"min":0,"max":23.9,"step":0.1,"section":"장면"},"startSeason":{"editor":"enum","default":"여름","options":["봄","여름","가을","겨울"],"section":"장면"},"startWeather":{"editor":"enum","default":"맑음","options":["맑음","비","눈","안개"],"section":"장면"},"showLabels":{"editor":"boolean","default":true,"section":"장면"},"autoOrbit":{"editor":"boolean","default":true,"section":"장면"},"$preview":{"width":1440,"height":900}}'>
 /*ENGINE*/
 /*COMPONENT*/
 </script>
