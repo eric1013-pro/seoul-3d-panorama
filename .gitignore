@@ -1,0 +1,10 @@
+# build.js가 만드는 파일 (index.html은 바로 열 수 있도록 저장소에 둠)
+/canvas/
+
+# 작업용 파일
+/old/
+/harness.html
+/.claude/
+node_modules/
+.DS_Store
+Thumbs.db
