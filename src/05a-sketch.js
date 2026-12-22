@@ -1,13 +1,21 @@
 /* ---------- loading picture: Seoul drawn in lines by the very camera that shows the finished city, so one turns into the other in place ---------- */
-const slice=(()=>{let c=null;const q=[];return()=>new Promise(r=>{if(!c){c=new MessageChannel();c.port1.onmessage=()=>{const f=q.shift();f&&f();};}q.push(r);c.port2.postMessage(0);});})();
+const turn=(()=>{let c=null;const q=[];return()=>new Promise(r=>{if(!c){c=new MessageChannel();c.port1.onmessage=()=>{const f=q.shift();f&&f();};}q.push(r);c.port2.postMessage(0);});})();
+/* while the studio intro plays, the city is prepared only in the gap that each of its frames leaves, so the intro keeps every frame.
+   Nothing moves in the intro's first moments or while the finished logo rests; there the slices may be longer */
+const pace={on:false,until:0,wait:[],over:null,
+  flush(){const w=this.wait;this.wait=[];for(const r of w)r();},
+  start(intro){const raf=window.nativeFrame||window.requestAnimationFrame.bind(window);let t0=0,last=0,gap=16.7;this.on=true;const end=()=>{this.on=false;this.flush();};this.over=Promise.resolve(intro).then(end,end);
+    const f=n=>{if(!this.on)return;raf(f);if(last)gap=clamp(n-last,6.9,gap);last=n;if(!t0){if(!document.querySelector('[data-thre3ric-splash]'))return;t0=n;}
+      const t=n-t0,calm=t<380||t>2300&&t<3300;turn().then(()=>{const now=performance.now(),lim=n+gap*(calm?(gap<12?1.35:.85):.62);if(!this.on||now>lim-1)return;this.until=lim;this.flush();});};raf(f);}};
+const slice=()=>pace.on?new Promise(r=>pace.wait.push(r)):turn();
 /* runs a generator in short slices; the page keeps painting in between */
-async function runSliced(g,ms,tell,dead){let t=performance.now();for(;;){const r=g.next();if(r.done)return r.value;if(performance.now()-t>ms){tell&&r.value!=null&&tell(r.value);await slice();if(dead&&dead())return null;t=performance.now();}}}
+async function runSliced(g,ms,tell,dead){if(pace.on)await slice();let t=performance.now();for(;;){const r=g.next();if(r.done)return r.value;if(pace.on?performance.now()>pace.until:performance.now()-t>ms){tell&&r.value!=null&&tell(r.value);await slice();if(dead&&dead())return null;t=performance.now();}}}
 const SKFOV=.56,eyeOf=c=>[c.x+Math.sin(c.yaw)*Math.cos(c.pit)*c.d,c.y+Math.sin(c.pit)*c.d,c.z+Math.cos(c.yaw)*Math.cos(c.pit)*c.d];
 class Sketch{
   constructor(box,view,still){this.box=box;this.v=view;this.still=still;this.E=eyeOf(view);this.jobs=[];this.dead=false;
     const mk=()=>{const c=document.createElement('canvas');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block';box.append(c);return c;};
     box.textContent='';this.bg=mk();this.ln=mk();this.size();this.onR=()=>{if(this.dead||this.rev)return;this.size();for(const j of this.jobs)if(j.p>0)this.draw(j,0,j.p);};window.addEventListener('resize',this.onR);
-    let last=performance.now();const tick=n=>{if(this.dead)return;this.raf=requestAnimationFrame(tick);const dt=Math.min(.05,(n-last)/1000)*(this.hurry||1);last=n;for(const j of this.jobs){if(j.p>=1||j.after&&j.after.p<.82)continue;j.t+=dt;if(j.t<0)continue;const p=this.still?1:Math.min(1,j.t/j.T),e=j.e?1-Math.pow(1-p,2.2):p;if(e>j.p){this.draw(j,j.p,e);j.p=p>=1?1:e;}}};this.raf=requestAnimationFrame(tick);
+    let last=performance.now();const tick=n=>{if(this.dead)return;this.raf=requestAnimationFrame(tick);const dt=Math.min(.05,(n-last)/1000)*(this.hurry||1);last=n;/* nobody sees the pen behind the intro */if(pace.on)return;for(const j of this.jobs){if(j.p>=1||j.after&&j.after.p<.82)continue;j.t+=dt;if(j.t<0)continue;const p=this.still?1:Math.min(1,j.t/j.T),e=j.e?1-Math.pow(1-p,2.2):p;if(e>j.p){this.draw(j,j.p,e);j.p=p>=1?1:e;}}};this.raf=requestAnimationFrame(tick);
     /* the river needs no terrain, so it is on screen at once */
     const R=riverSamples(HAN,2.4);for(const s of[1,-1]){const P=[];for(let i=1;i<R.length-1;i++){const p=R[i],a=R[i-1],b=R[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;P.push([p[0]-(b[1]-a[1])/l*p[2]*s,0,p[1]+(b[0]-a[0])/l*p[2]*s]);}P.reverse();/* start with the part that is in the picture, not behind the visitor */const on=p=>{const q=this.P(p[0],p[1],p[2]);return q&&q[0]>-this.W*.06&&q[0]<this.W*1.06&&q[1]<this.H*1.1;};let a=0,b=P.length;while(a<b-2&&!on(P[a]))a++;while(b>a+2&&!on(P[b-1]))b--;this.line(P.slice(Math.max(0,a-1),b+1),'rgba(150,196,240,.85)',1.5,1.25,s>0?0:.08);}}
   size(){const w=this.box.clientWidth||1280,h=this.box.clientHeight||720,k=Math.min(window.devicePixelRatio||1,2,2400/w),asp=w/h;this.W=w;this.H=h;this.ln.width=Math.round(w*k);this.ln.height=Math.round(h*k);this.g=this.ln.getContext('2d');this.g.setTransform(k,0,0,k,0,0);this.g.lineJoin='round';

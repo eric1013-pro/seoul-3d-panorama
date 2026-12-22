@@ -8,6 +8,7 @@
 <!--HEAD-->
 </head>
 <body>
+<script>/* the intro holds back the page's own frames; the preparation behind it needs the real ones */window.nativeFrame=requestAnimationFrame.bind(window);</script>
 <script data-key="seoul-3d" data-first="intro">/*INTRO*/</script>
 <div id="app"><div id="first" style="position:fixed;inset:0;background:linear-gradient(#0a0f1e,#1c2747 33%,#141c36 45%,#0a0f1e);color:#fff;font-family:'IBM Plex Sans KR',system-ui,sans-serif"><div class="head" style="padding:72px 44px"><h1 style="margin:0;font-family:Hahmlet,'Nanum Myeongjo',Batang,serif;font-weight:700;font-size:72px;line-height:1.05;letter-spacing:-.02em">서울</h1><p style="margin:14px 0 0;font-size:19px;line-height:1.5;font-weight:600">지도를 펴는 중</p></div></div></div>
 <template id="ui">
@@ -18,7 +19,7 @@
 /*ENGINE*/
 /*COMPONENT*/
 /* paint the first screen, then start */
-requestAnimationFrame(()=>setTimeout(()=>mount(Component,document.getElementById('ui'),document.getElementById('app')),0));
+nativeFrame(()=>setTimeout(()=>mount(Component,document.getElementById('ui'),document.getElementById('app')),0));
 </script>
 <noscript><p style="position:fixed;left:44px;bottom:44px;color:#fff;font-family:system-ui,sans-serif">이 화면을 보려면 자바스크립트를 켜 주세요.</p></noscript>
 </body>

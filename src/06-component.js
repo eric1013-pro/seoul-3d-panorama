@@ -47,10 +47,10 @@ class Component extends DCLogic{
     if(!document.getElementById('seoul-fonts')){const l=document.createElement('link');l.id='seoul-fonts';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Hahmlet:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap';document.head.append(l);}
     this.studio();}
   /* the studio intro comes first: index.html plays its own before this page is built, the canvas file plays it here */
-  async studio(){if(window.studioIntro)await window.studioIntro;
-    else{const play=window.THRE3RIC&&window.THRE3RIC.playBarsSplash;let seen=false;try{seen=!!sessionStorage.getItem('seoul_intro');sessionStorage.setItem('seoul_intro','1');}catch(e){}
-      if(play&&!seen)try{await play();}catch(e){console.warn(e);}}
-    if(!this.gone)this.boot();}
+  studio(){let intro=window.studioIntro,done=null;if(!intro){const play=window.THRE3RIC&&window.THRE3RIC.playBarsSplash;let seen=false;try{seen=!!sessionStorage.getItem('seoul_intro');sessionStorage.setItem('seoul_intro','1');}catch(e){}
+      if(play&&!seen){intro=new Promise(r=>{done=r;});done.play=play;}}
+    /* the city is prepared behind it; the clock of the canvas intro starts only after the page has been laid out */
+    if(intro)pace.start(intro);this.boot();if(done)try{done.play().then(done,done);}catch(e){console.warn(e);done();}}
   componentWillUnmount(){this.gone=true;this.mq&&this.mq.removeEventListener&&this.mq.removeEventListener('change',this.onMq);window.removeEventListener('keydown',this.onKey);this.drop();}
   componentDidUpdate(prev){if(!this.S)return;if(prev.startHour!==this.props.startHour&&this.props.startHour!=null){this.own=true;this.S.setTime(+this.props.startHour);}if(prev.startSeason!==this.props.startSeason){const i=SEASONS.indexOf(this.props.startSeason);if(i>=0)this.pickSeason(i);}if(prev.startWeather!==this.props.startWeather){const i=WEATHER.indexOf(this.props.startWeather);if(i>=0)this.pickWeather(i);}if(prev.autoOrbit!==this.props.autoOrbit)this.S.setOrbit(this.props.autoOrbit!==false&&!this.mq.matches?1:0);}
   drop(){this.run=(this.run||0)+1;this.sk&&this.sk.stop();this.sk=null;this.S&&this.S.destroy();this.S=null;this.cv&&this.cv.remove();this.cv=null;}
@@ -61,7 +61,7 @@ class Component extends DCLogic{
     const sk=this.sk=new Sketch(this.box,v,still),t0=performance.now();/* only time the visitor could see counts: a covered window stops drawing and must not come back to a warning */{let seen=0,l=t0;const f=n=>{if(run!==this.run||!this.state.loading)return;seen+=Math.min(4000,Math.max(0,n-l));l=n;if(seen>20000)this.setState({slow:true});else requestAnimationFrame(f);};requestAnimationFrame(f);}
     const fail=e=>{if(run!==this.run||this.gone)return;console.error(e);this.drop();this.setState({loading:false,touring:false,failed:FAIL[e&&e.why]?e.why:'other'});};
     try{const S=await createSeoul(cv,{time:h,season:this.state.season,weather:this.state.weather,quality:this.state.quality,view:v,small:narrow,still,sketch:sk,
-        progress:(t,p)=>{if(run!==this.run)return;const n=performance.now();if(p<1&&t===this.state.loadText&&n-(this.pt||0)<90)return;this.pt=n;this.setState(p>=1?{load:1}:{loadText:t,load:p});},
+        progress:(t,p)=>{if(run!==this.run)return;const n=performance.now();if(p<1&&t===this.state.loadText&&n-(this.pt||0)<(pace.on?400:90))return;this.pt=n;this.setState(p>=1?{load:1}:{loadText:t,load:p});},
         onFrame:(a,dt)=>{if(run===this.run)this.frame(a,dt);},onInput:()=>{if(this.state.touring)this.stopTour();cv.style.cursor='grabbing';clearTimeout(this.ct);this.ct=setTimeout(()=>{cv.style.cursor='grab';},300);},onLost:()=>fail({why:'lost'})});
       if(run!==this.run||this.gone){S&&S.destroy();return;}if(!S)return;this.S=S;this.pos=null;if(this.props.autoOrbit===false)S.setOrbit(0);
       await sk.settle();if(run!==this.run)return;this.took=Math.round(performance.now()-t0);this.setState({loading:false});setTimeout(()=>{if(run===this.run)this.setState({shown:true});},still?0:700);

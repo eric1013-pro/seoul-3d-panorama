@@ -44,7 +44,7 @@ const PAL={
 };
 const buildCity=(G,cv,q)=>drain(cityGen(G,cv,q));
 function* cityGen(G,cv,q){
-  const rn=mkRng(20260),B=new Inst(),trees=[],lamps=[],S=cv.width/320,g=cv.getContext('2d');
+  const rn=mkRng(20260),B=new Inst(),trees=[],lamps=[],S=cv.width/320,g=cv.getContext('2d',{willReadFrequently:true});/* drawn by the processor: on the graphics chip this large picture made the intro skip */
   const pick=a=>a[(rn()*a.length)|0];
   g.fillStyle='rgb(0,62,0)';g.fillRect(0,0,cv.width,cv.height);g.setTransform(S,0,0,S,160*S,160*S);
   const zoneAt=(x,z,m)=>{for(const o of ZONES){const dx=x-o.x,dz=z-o.z,c=Math.cos(o.r),s=Math.sin(o.r),u=dx*c+dz*s,v=-dx*s+dz*c;if(Math.abs(u)<o.a+m&&Math.abs(v)<o.b+m)return o;}return null;};
